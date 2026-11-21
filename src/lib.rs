@@ -1,6 +1,6 @@
 use std::env;
 use std::fmt::Display;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Output};
 use std::time::{Duration, Instant};
 
@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 #[macro_export]
 macro_rules! solution {
     ($year:expr, $day:expr) => {
+        #[allow(unused_imports)]
         use $crate::debug;
 
         fn main() {
@@ -164,20 +165,6 @@ fn download(year: u16, day: u8) -> Result<(), String> {
     Ok(())
 }
 
-fn submit(year: u16, day: u8, part: u8, answer: &str) -> Result<(), String> {
-    println!("\nSubmitting {answer} for part {part}:");
-    let _output = run_aoc_cli_output(
-        Command::new("aoc")
-            .args(["submit", "--quiet"])
-            .args(["--year", &year.to_string()])
-            .args(["--day", &day.to_string()])
-            .arg(part.to_string())
-            .arg(answer),
-    )?;
-    println!("{:?}", _output);
-    Ok(())
-}
-
 fn run_aoc_cli_output(cmd: &mut Command) -> Result<Output, String> {
     let output = cmd.output().map_err(|e| {
         format!(
@@ -194,12 +181,16 @@ fn run_aoc_cli_output(cmd: &mut Command) -> Result<Output, String> {
     Ok(output)
 }
 
+fn root() -> PathBuf {
+    PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default())
+}
+
 fn input_path(day: u8) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("data/inputs/day{day:02}.txt"))
+    root().join(format!("data/inputs/day{day:02}.txt"))
 }
 
 fn example_path(day: u8) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("data/examples/day{day:02}.txt"))
+    root().join(format!("data/examples/day{day:02}.txt"))
 }
 
 fn get_input(day: u8, example: bool) -> Result<String, String> {
@@ -208,7 +199,95 @@ fn get_input(day: u8, example: bool) -> Result<String, String> {
     } else {
         example_path(day)
     })
-    .map_err(|e| format!("failed to read from file: {e}"))
+    .map_err(|e| format!("failed to read input from file: {e}"))
+}
+
+// ---------------------------------------------------------------------------
+// Submitting
+// ---------------------------------------------------------------------------
+
+#[derive(Debug)]
+enum SubmissionResult {
+    Correct,
+    Wrong(Option<String>),
+    TooSoon(Option<String>),
+    WrongLevel,
+    Unknown,
+}
+
+impl From<&String> for SubmissionResult {
+    fn from(html: &String) -> Self {
+        if html.contains("That's the right answer") {
+            SubmissionResult::Correct
+        } else if html.contains("That's not the right answer") {
+            let hint = if html.contains("too high") {
+                Some("Too high".to_string())
+            } else if html.contains("too low") {
+                Some("Too low".to_string())
+            } else {
+                None
+            };
+            SubmissionResult::Wrong(hint)
+        } else if html.contains("You gave an answer too recently") {
+            let wait = html
+                .split_once("You have")
+                .and_then(|(_, rest)| rest.split_once("left"))
+                .map(|(wait, _)| wait.trim().to_string());
+            SubmissionResult::TooSoon(wait)
+        } else if html.contains("You don't seem to be solving the right level") {
+            SubmissionResult::WrongLevel
+        } else {
+            SubmissionResult::Unknown
+        }
+    }
+}
+
+impl Display for SubmissionResult {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "\n  ")?;
+        match self {
+            SubmissionResult::Correct => {
+                write!(f, "\x1b[92m※ \\(^o^)/※ \x1b[m That's the correct answer!")?;
+            }
+            SubmissionResult::Wrong(hint) => {
+                write!(f, "\x1b[31m(>︿<)\x1b[m Wrong answer.",)?;
+                if let Some(hint) = hint {
+                    write!(f, " {hint}.")?;
+                }
+            }
+            SubmissionResult::TooSoon(wait) => {
+                write!(f, "(-.-) Too soon.",)?;
+                if let Some(wait) = wait {
+                    write!(f, " Please wait {wait}.")?;
+                }
+            }
+            SubmissionResult::WrongLevel => {
+                write!(f, "¯\\_(•_•)_/¯ You seem to be solving the wrong level.")?;
+            }
+            SubmissionResult::Unknown => {
+                write!(f, "Could not deduce submission response from html",)?;
+            }
+        }
+        writeln!(f, "")?;
+        Ok(())
+    }
+}
+
+fn submit(year: u16, day: u8, part: u8, answer: &str) -> Result<(), String> {
+    println!("\nSubmitting \"{answer}\" for part {part}:");
+    let _output = run_aoc_cli_output(
+        Command::new("aoc")
+            .args(["submit", "--quiet"])
+            .args(["--year", &year.to_string()])
+            .args(["--day", &day.to_string()])
+            .arg(part.to_string())
+            .arg(answer),
+    )?;
+    println!(
+        "{}",
+        SubmissionResult::from(&String::from_utf8_lossy(&_output.stdout).to_string())
+    );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------

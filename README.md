@@ -25,9 +25,14 @@ Running a day looks like this:
 ```
 $ cargo run --release --bin day01 -- run --submit
 
-2025 Day 01
-  Part 1: 232                  14.21µs
+2025 Day 1:
+  Part 1: 1                    333ns
   Part 2: unsolved
+
+Submitting 1 for part 1:
+
+  ※ \(^o^)/※  That's the correct answer!
+
 ```
 
 ## Setup
