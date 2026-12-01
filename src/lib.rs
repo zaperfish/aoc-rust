@@ -16,7 +16,12 @@ macro_rules! solution {
         use $crate::debug;
 
         fn main() {
-            match $crate::run($year, $day, part_one, part_two) {
+            match $crate::run(
+                $year,
+                $day,
+                |input: &str| part_one(input).map(|a| a.to_string()),
+                |input: &str| part_two(input).map(|a| a.to_string()),
+            ) {
                 Err(e) => eprintln!("error: {e}"),
                 Ok(()) => {}
             };
@@ -39,12 +44,10 @@ macro_rules! debug {
 // EntryPoint
 // ---------------------------------------------------------------------------
 
-pub fn run<F1, F2, T1, T2>(year: u16, day: u8, part_one: F1, part_two: F2) -> Result<(), String>
+pub fn run<F1, F2>(year: u16, day: u8, part_one: F1, part_two: F2) -> Result<(), String>
 where
-    F1: Fn(&str) -> Option<T1>,
-    T1: Display,
-    F2: Fn(&str) -> Option<T2>,
-    T2: Display,
+    F1: Fn(&str) -> Option<String>,
+    F2: Fn(&str) -> Option<String>,
 {
     Cli::parse().command.execute(year, day, part_one, part_two)
 }
