@@ -1,8 +1,11 @@
 use std::env;
 use std::fmt::Display;
+use std::path::Path;
 use std::path::PathBuf;
 use std::process::{Command, Output};
 use std::time::{Duration, Instant};
+
+pub type Solver = fn(&str) -> Option<String>;
 
 // ---------------------------------------------------------------------------
 // Macro Exports
@@ -17,6 +20,7 @@ macro_rules! solution {
 
         fn main() {
             match $crate::run(
+                ::std::path::Path::new(env!("CARGO_MANIFEST_DIR")),
                 $year,
                 $day,
                 |input: &str| part_one(input).map(|a| a.to_string()),
@@ -44,12 +48,29 @@ macro_rules! debug {
 // EntryPoint
 // ---------------------------------------------------------------------------
 
-pub fn run<F1, F2>(year: u16, day: u8, part_one: F1, part_two: F2) -> Result<(), String>
-where
-    F1: Fn(&str) -> Option<String>,
-    F2: Fn(&str) -> Option<String>,
-{
-    Cli::parse().command.execute(year, day, part_one, part_two)
+struct Puzzle {
+    root: PathBuf,
+    year: u16,
+    day: u8,
+    part_one: Solver,
+    part_two: Solver,
+}
+
+pub fn run(
+    root: &Path,
+    year: u16,
+    day: u8,
+    part_one: Solver,
+    part_two: Solver,
+) -> Result<(), String> {
+    let puzzle = Puzzle {
+        root: root.to_path_buf(),
+        year,
+        day,
+        part_one,
+        part_two,
+    };
+    Cli::parse().command.execute(&puzzle)
 }
 
 // ---------------------------------------------------------------------------
@@ -115,17 +136,19 @@ impl Cli {
 }
 
 impl CliCommand {
-    fn execute<F1, F2, T1, T2>(self, year: u16, day: u8, p1: F1, p2: F2) -> Result<(), String>
-    where
-        F1: Fn(&str) -> Option<T1>,
-        T1: Display,
-        F2: Fn(&str) -> Option<T2>,
-        T2: Display,
-    {
+    fn execute(self, puzzle: &Puzzle) -> Result<(), String> {
+        let Puzzle {
+            ref root,
+            year,
+            day,
+            part_one,
+            part_two,
+        } = *puzzle;
+
         match self {
             CliCommand::Run { submit, example } => {
-                let input = get_input(year, day, example)?;
-                let answers = Answers::solve(&input, &(p1, p2));
+                let input = get_input(root, year, day, example)?;
+                let answers = Answers::solve(&input, &(part_one, part_two));
                 answers.print(year, day);
 
                 if submit {
@@ -154,23 +177,11 @@ fn run_aoc_cli_output(cmd: &mut Command) -> Result<Output, String> {
     Ok(output)
 }
 
-fn root() -> PathBuf {
-    PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default())
-}
-
-fn input_path(year: u16, day: u8) -> PathBuf {
-    root().join(format!("data/inputs/{year}/day{day:02}.txt"))
-}
-
-fn example_path(year: u16, day: u8) -> PathBuf {
-    root().join(format!("data/examples/{year}/day{day:02}.txt"))
-}
-
-fn get_input(year: u16, day: u8, example: bool) -> Result<String, String> {
+fn get_input(root: &Path, _year: u16, day: u8, example: bool) -> Result<String, String> {
     let path = if example {
-        example_path(year, day)
+        root.join(format!("data/examples/day{day:02}.txt"))
     } else {
-        input_path(year, day)
+        root.join(format!("data/inputs/day{day:02}.txt"))
     };
     std::fs::read_to_string(&path)
         .map_err(|e| format!("failed to read from {}: {e}", path.display()))

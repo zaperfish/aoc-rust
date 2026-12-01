@@ -3,7 +3,7 @@ aoc_rust::solution!(2015, 3);
 
 fn part_one(_input: &str) -> Option<impl Display> {
     debug!("Debug grid");
-    Some(1)
+    Some(1u64)
 }
 
 fn part_two(_input: &str) -> Option<impl Display> {
