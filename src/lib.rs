@@ -59,17 +59,15 @@ struct Cli {
 
 enum CliCommand {
     Run { submit: bool, example: bool },
-    Download {},
 }
 
 const HELP: &str = "\
-Usage: cargo run [--release] --bin <DAY> -- <COMMAND> [OPTIONS]
+Usage: cargo run [--release] --bin <DAY> -- [OPTIONS]
 
-Commands:
-  run            Run both parts and print the answers
-    --submit     Submit the answer of the highest solved part
-    --example    Use the example input instead of your puzzle input
-  download       Download the puzzle input for the day";
+Options:
+  --help (-h)     Print help.
+  --submit (-s)   Submit the answer of the highest solved part
+  --example (-e)  Use the example input instead of your puzzle input";
 
 impl Cli {
     fn parse() -> Self {
@@ -86,32 +84,27 @@ impl Cli {
         let mut args = env::args().skip(1);
 
         let command = match args.next().as_deref() {
-            Some("run") => {
+            Some(arg) => {
                 let mut submit = false;
                 let mut example = false;
 
-                if args.any(|a| a == "--submit") {
+                if arg == "--help" || arg == "-h" {
+                    print!("{HELP}");
+                    return Err("".into());
+                }
+                if arg == "--submit" || arg == "-s" {
                     submit = true;
                 }
-                if args.any(|a| a == "--example") {
+                if arg == "--example" || arg == "-e" {
                     example = true;
-                }
-
-                if submit && example {
-                    return Err("--submit can't be used with --example".into());
                 }
 
                 CliCommand::Run { submit, example }
             }
-            Some("download") => CliCommand::Download {},
-            Some(_) => {
-                print!("{HELP}");
-                return Err("".into());
-            }
-            None => {
-                print!("{HELP}");
-                return Err("".into());
-            }
+            None => CliCommand::Run {
+                submit: false,
+                example: false,
+            },
         };
 
         Ok(Self { command })
@@ -128,7 +121,7 @@ impl CliCommand {
     {
         match self {
             CliCommand::Run { submit, example } => {
-                let input = get_input(day, example)?;
+                let input = get_input(year, day, example)?;
                 let answers = Answers::solve(&input, &(p1, p2));
                 answers.print(year, day);
 
@@ -137,32 +130,9 @@ impl CliCommand {
                     crate::submit(year, day, part, &answer)?;
                 }
             }
-            CliCommand::Download {} => download(year, day)?,
         }
         Ok(())
     }
-}
-
-fn download(year: u16, day: u8) -> Result<(), String> {
-    let output = run_aoc_cli_output(
-        Command::new("aoc")
-            .args(["download", "--quiet", "--overwrite"])
-            .args(["--year", &year.to_string()])
-            .args(["--day", &day.to_string()])
-            .args(["--input-only"])
-            .args(["--input-file", &input_path(day).display().to_string()]),
-    )?;
-
-    if output.stderr.is_empty() {
-        println!("Successfully downloaded input for day {day}");
-    } else {
-        return Err(format!(
-            "download failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
-    }
-
-    Ok(())
 }
 
 fn run_aoc_cli_output(cmd: &mut Command) -> Result<Output, String> {
@@ -185,21 +155,22 @@ fn root() -> PathBuf {
     PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default())
 }
 
-fn input_path(day: u8) -> PathBuf {
-    root().join(format!("data/inputs/day{day:02}.txt"))
+fn input_path(year: u16, day: u8) -> PathBuf {
+    root().join(format!("data/inputs/{year}/day{day:02}.txt"))
 }
 
-fn example_path(day: u8) -> PathBuf {
-    root().join(format!("data/examples/day{day:02}.txt"))
+fn example_path(year: u16, day: u8) -> PathBuf {
+    root().join(format!("data/examples/{year}/day{day:02}.txt"))
 }
 
-fn get_input(day: u8, example: bool) -> Result<String, String> {
-    std::fs::read_to_string(if !example {
-        input_path(day)
+fn get_input(year: u16, day: u8, example: bool) -> Result<String, String> {
+    let path = if example {
+        example_path(year, day)
     } else {
-        example_path(day)
-    })
-    .map_err(|e| format!("failed to read input from file: {e}"))
+        input_path(year, day)
+    };
+    std::fs::read_to_string(&path)
+        .map_err(|e| format!("failed to read from {}: {e}", path.display()))
 }
 
 // ---------------------------------------------------------------------------
@@ -247,7 +218,7 @@ impl Display for SubmissionResult {
         write!(f, "\n  ")?;
         match self {
             SubmissionResult::Correct => {
-                write!(f, "\x1b[92m※ \\(^o^)/※ \x1b[m That's the correct answer!")?;
+                write!(f, "\x1b[92m*\\(^o^)/*\x1b[m That's the correct answer!")?;
             }
             SubmissionResult::Wrong(hint) => {
                 write!(f, "\x1b[31m(>︿<)\x1b[m Wrong answer.",)?;
@@ -341,7 +312,7 @@ impl Answers {
         println!("{year} Day {day}:");
         match self.part_one {
             Some(ref a) => {
-                println!("  Part 1: {:<20} {:?}", a.value, a.time);
+                println!("  Part 1: {:<20} {:.2?}", a.value, a.time);
             }
             None => {
                 println!("  Part 1: unsolved");
@@ -349,7 +320,7 @@ impl Answers {
         };
         match self.part_two {
             Some(ref a) => {
-                println!("  Part 2: {:<20} {:?}", a.value, a.time);
+                println!("  Part 2: {:<20} {:.2?}", a.value, a.time);
             }
             None => {
                 println!("  Part 2: unsolved");
