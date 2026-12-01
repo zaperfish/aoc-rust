@@ -4,34 +4,32 @@
 
 A tiny, dependency free helper for solving [Advent of Code](https://adventofcode.com) in Rust.
 
-It doesn’t scaffold anything for you: there are no generated files, templates or project layout to adopt. Scaffolding is easy to do with a small script, so the crate leaves it to you. You create your day files yourself, and the crate only adds the convenience around them: running and timing both parts, downloading inputs and submitting answers.
+It doesn’t scaffold anything for you: there are no generated files, templates or project layout to adopt. Scaffolding is easy to do with a small script, so the crate leaves it to you. You create your day files yourself, and the crate only adds the convenience around them: running and timing both parts and submitting answers.
 
 You write part_one and part_two, and one macro does the rest.
 
 ```rust
 // src/bin/day01.rs
+use std::fmt::Display;
 aoc_rust::solution!(2025, 1);
  
-fn part_one(input: &str) -> Option<u64> { None }
+fn part_one(input: &str) -> Option<impl Display> { None::<u64> }
  
-fn part_two(_input: &str) -> Option<u64> { None }
+fn part_two(_input: &str) -> Option<impl Display> { None::<u64> }
 ```
-
-Answers can be any type that implements `Display`, so days with text answers
-can return `Option<String>`.
 
 Running a day looks like this:
 
 ```
-$ cargo run --release --bin day01 -- run --submit
+$ cargo run --release --bin day01 -- --submit
 
 2025 Day 1:
   Part 1: 1                    333ns
   Part 2: unsolved
 
-Submitting 1 for part 1:
+Submitting "1" for part 1:
 
-  ※ \(^o^)/※  That's the correct answer!
+  *\(^o^)/*  That's the correct answer!
 
 ```
 
@@ -63,13 +61,12 @@ Everything you need is in two macros:
 ## Commands
 
 ```
-Usage: cargo run [--release] --bin <DAY> -- <COMMAND> [OPTIONS]
+Usage: cargo run [--release] --bin <DAY> -- [OPTIONS]
 
-Commands:
-  run            Run both parts and print the answers
-    --submit     Submit the answer of the highest solved part
-    --example    Use the example input instead of your puzzle input
-  download       Download the puzzle input for the day";
+Options:
+  --help (-h)     Print help.
+  --submit (-s)   Submit the answer of the highest solved part
+  --example (-e)  Use the example input instead of your puzzle input
 ```
 
 ## Files
@@ -92,12 +89,6 @@ my-adventofcode/
         └── day02.txt
 ```
 
-Make sure the directories exist before you start, since the crate doesn't create them for you.
-
-```sh
-mkdir -p data/inputs data/examples
-```
-
 ## Hints
+- Use the aoc-cli to download inputs.
 - Shorten the commands you type with an alias or a function of your shell.
-- TODO: This repo includes small scripts I personally use to scaffold my project.
