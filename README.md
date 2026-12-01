@@ -4,7 +4,7 @@
 
 A tiny, dependency free helper for solving [Advent of Code](https://adventofcode.com) in Rust.
 
-It doesn’t scaffold anything for you: there are no generated files, templates or project layout to adopt. Scaffolding is easy to do with a small script, so the crate leaves it to you. You create your day files yourself, and the crate only adds the convenience around them: running and timing both parts and submitting answers.
+It doesn’t scaffold anything for you: there are no generated files, templates or project layout to adopt. Scaffolding is easy to do with a small script, so the crate leaves it to you. You create your day files yourself, and the crate only adds the convenience around them: getting the input, running and timing both parts and submitting answers.
 
 You write part_one and part_two, and one macro does the rest.
 
