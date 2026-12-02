@@ -2,9 +2,7 @@
 [![crates.io](https://img.shields.io/crates/v/aoc-rust.svg)](https://crates.io/crates/aoc-rust)
 [![license](https://img.shields.io/crates/l/aoc-rust.svg)](LICENSE)
 
-A small Advent of Code helper for Rust with no crate dependencies. It fetches your input, runs and times both parts, and submits answers. Network requests are handled by [aoc-cli](https://github.com/scarvalhojr/aoc-cli).
-
-It doesn’t scaffold anything for you. Scaffolding and downloading is easy to do with a small script, so the crate leaves it to you. You create your day files yourself, and the crate only adds the convenience around them.
+A tiny, dependency free Advent of Code helper for Rust. It fetches your input, runs and times both parts, and submits answers.
 
 You write part_one and part_two, and one macro does the rest.
 
@@ -33,13 +31,13 @@ Submitting "1" for part 1:
 
 ```
 
-## Setup
+## Setup & Requirements
 
-Add it to the project you solve puzzles in and make sure the aoc-cli is installed:
+Add it to the project you solve puzzles in and make sure curl is available:
  
 ```sh
 cargo add aoc-rust
-cargo install aoc-cli --version 0.12.0
+curl --version
 ```
 > [!IMPORTANT]
 > Make sure your session cookie is stored in `~/.adventofcode.session` or set in the
@@ -61,34 +59,14 @@ Everything you need is in two macros:
 ## Commands
 
 ```
-Usage: cargo run [--release] --bin <DAY> -- [OPTIONS]
+Usage: <DAY> [OPTIONS]
+       cargo run [--release] --bin <DAY> -- [OPTIONS]
 
 Options:
-  --help (-h)     Print help.
-  --submit (-s)   Submit the answer of the highest solved part
-  --example (-e)  Use the example input instead of your puzzle input
-```
+  -s, --submit        Submit the answer of the highest solved part
+  -e, --example       Use the example input instead of your puzzle input
+  -f, --file <PATH>   Use the input file at <PATH>
+  -h, --help          Print help
 
-## Files
- 
-Inputs live next to your `Cargo.toml`:
- 
+By default, the puzzle input is read from data/inputs/<DAY>.txt.
 ```
-my-adventofcode/
-├── Cargo.toml
-├── src/
-│   └── bin/
-│       ├── day01.rs       # aoc_rust::solution!(2025, 1);
-│       └── day02.rs       # aoc_rust::solution!(2025, 2);
-└── data/
-    ├── inputs/
-    │   ├── day01.txt      # your puzzle input (downloaded)
-    │   └── day02.txt
-    └── examples/
-        ├── day01.txt      # the example from the puzzle text (paste it yourself)
-        └── day02.txt
-```
-
-## Hints
-- Use the aoc-cli to download inputs.
-- Shorten the commands you type with an alias or a function of your shell.
