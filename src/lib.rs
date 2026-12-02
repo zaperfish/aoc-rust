@@ -1,4 +1,5 @@
 use std::fmt::Display;
+use std::fmt::format;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -198,22 +199,6 @@ impl CliCommand {
     }
 }
 
-fn run_aoc_cli_output(cmd: &mut Command) -> Result<Output, String> {
-    let output = cmd.output().map_err(|e| {
-        format!(
-            "couldn't spawn aoc-cli (is it installed? \
-            try `cargo install aoc-cli --version 0.12.0`): {e}"
-        )
-    })?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!("aoc-cli exited with {}: {}", output.status, stderr));
-    }
-
-    Ok(output)
-}
-
 fn get_input(root: &Path, _year: u16, day: u8, example: bool) -> Result<String, String> {
     let path = if example {
         root.join(format!("data/examples/day{day:02}.txt"))
@@ -227,6 +212,8 @@ fn get_input(root: &Path, _year: u16, day: u8, example: bool) -> Result<String, 
 // ---------------------------------------------------------------------------
 // Submitting
 // ---------------------------------------------------------------------------
+
+const USER_AGENT: &str = "github.com/zaperfish/aoc-rust";
 
 #[derive(Debug)]
 enum SubmissionResult {
@@ -295,20 +282,52 @@ impl Display for SubmissionResult {
     }
 }
 
+fn session() -> Result<String, String> {
+    if let Ok(s) = std::env::var("ADVENT_OF_CODE_SESSION") {
+        return Ok(s.trim().to_string());
+    }
+    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
+    let path = std::path::Path::new(&home).join(".adventofcode.session");
+    std::fs::read_to_string(&path)
+        .map(|s| s.trim().to_string())
+        .map_err(|e| format!("no session cookie found ({}: {e})", path.display()))
+}
+
 fn submit(year: u16, day: u8, part: u8, answer: &str) -> Result<(), String> {
     println!("\nSubmitting \"{answer}\" for part {part}:");
-    let _output = run_aoc_cli_output(
-        Command::new("aoc")
-            .args(["submit", "--quiet"])
-            .args(["--year", &year.to_string()])
-            .args(["--day", &day.to_string()])
-            .arg(part.to_string())
-            .arg(answer),
-    )?;
+    let session = session()?;
+    let url = format!("https://adventofcode.com/{year}/day/{day}/answer");
+
+    let output = std::process::Command::new("curl")
+        .args([
+            "--silent",
+            "--show-error",
+            "--fail",
+            "--user-agent",
+            USER_AGENT,
+            "--cookie",
+            &format!("session={session}"),
+            "--data",
+            &format!("level={part}"),
+            "--data-urlencode",
+            &format!("answer={answer}"),
+            &url,
+        ])
+        .output()
+        .map_err(|e| format!("could not run curl: {e}"))?;
+
+    if !output.status.success() {
+        return Err(format!(
+            "request failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim(),
+        ));
+    }
+
     println!(
         "{}",
-        SubmissionResult::from(&String::from_utf8_lossy(&_output.stdout).to_string())
+        SubmissionResult::from(&String::from_utf8_lossy(&output.stdout).to_string())
     );
+
     Ok(())
 }
 
