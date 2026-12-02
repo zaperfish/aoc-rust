@@ -100,6 +100,7 @@ enum Input {
 struct Options {
     input: Input,
     submit: bool,
+    download: bool,
 }
 
 const HELP: &str = "\
@@ -108,11 +109,19 @@ Usage: <DAY> [OPTIONS]
 
 Options:
   -s, --submit        Submit the answer of the highest solved part
+  -d, --download      Downloads the input to data/inputs/<DAY>.txt
   -e, --example       Use the example input instead of your puzzle input
   -f, --file <PATH>   Use the input file at <PATH> (- reads from stdin)
   -h, --help          Print help
 
-By default, the puzzle input is read from data/inputs/<DAY>.txt.";
+By default, the puzzle input is read from data/inputs/<DAY>.txt.
+
+Examples:
+    cargo run --bin day01 -- --download
+    cargo run --release --bin day01 -- --submit
+    cargo run --bin day01 -- -d -s
+    echo \"someinput\" | cargo run --bin day01 -- -f -\
+";
 
 impl Cli {
     fn parse() -> Self {
@@ -142,6 +151,13 @@ fn parse(args: &[&str], opts: Options) -> Result<CliCommand, String> {
             rest,
             Options {
                 submit: true,
+                ..opts
+            },
+        ),
+        ["-d" | "--download", rest @ ..] => parse(
+            rest,
+            Options {
+                download: true,
                 ..opts
             },
         ),
@@ -183,6 +199,11 @@ impl CliCommand {
 
         match self {
             CliCommand::Run(opts) => {
+                if opts.download {
+                    let path = root.join("data/inputs").join(format!("{day:02}.txt"));
+                    download(year, day, &path)?;
+                }
+
                 let input = match opts.input {
                     Input::Puzzle => get_input(root, year, day, false)?,
                     Input::Example => get_input(root, year, day, true)?,
@@ -215,6 +236,21 @@ fn get_input(root: &Path, _year: u16, day: u8, example: bool) -> Result<String, 
     };
     std::fs::read_to_string(&path)
         .map_err(|e| format!("failed to read from {}: {e}", path.display()))
+}
+
+// ---------------------------------------------------------------------------
+// Networking
+// ---------------------------------------------------------------------------
+
+fn session() -> Result<String, String> {
+    if let Ok(s) = std::env::var("ADVENT_OF_CODE_SESSION") {
+        return Ok(s.trim().to_string());
+    }
+    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
+    let path = std::path::Path::new(&home).join(".adventofcode.session");
+    std::fs::read_to_string(&path)
+        .map(|s| s.trim().to_string())
+        .map_err(|e| format!("no session cookie found ({}: {e})", path.display()))
 }
 
 // ---------------------------------------------------------------------------
@@ -290,17 +326,6 @@ impl Display for SubmissionResult {
     }
 }
 
-fn session() -> Result<String, String> {
-    if let Ok(s) = std::env::var("ADVENT_OF_CODE_SESSION") {
-        return Ok(s.trim().to_string());
-    }
-    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
-    let path = std::path::Path::new(&home).join(".adventofcode.session");
-    std::fs::read_to_string(&path)
-        .map(|s| s.trim().to_string())
-        .map_err(|e| format!("no session cookie found ({}: {e})", path.display()))
-}
-
 fn submit(year: u16, day: u8, part: u8, answer: &str) -> Result<(), String> {
     println!("\nSubmitting \"{answer}\" for part {part}:");
     let session = session()?;
@@ -336,6 +361,55 @@ fn submit(year: u16, day: u8, part: u8, answer: &str) -> Result<(), String> {
         SubmissionResult::from(&String::from_utf8_lossy(&output.stdout).to_string())
     );
 
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Downloading
+// ---------------------------------------------------------------------------
+
+fn download(year: u16, day: u8, dst: &Path) -> Result<(), String> {
+    if dst.exists() {
+        return Ok(());
+    }
+
+    let session = session()?;
+    build_dirs(dst)?;
+    let url = format!("https://adventofcode.com/{year}/day/{day}/input");
+
+    let output = std::process::Command::new("curl")
+        .args([
+            "--silent",
+            "--show-error",
+            "--fail",
+            "--user-agent",
+            USER_AGENT,
+            "--cookie",
+            &format!("session={session}"),
+            "--data",
+            "--output",
+        ])
+        .arg(dst)
+        .arg(&url)
+        .output()
+        .map_err(|e| format!("could not run curl: {e}"))?;
+
+    if !output.status.success() {
+        let _ = std::fs::remove_file(dst);
+        return Err(format!(
+            "download failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+
+    Ok(())
+}
+
+fn build_dirs(path: &Path) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("could not create {}: {e}", parent.display()))?;
+    }
     Ok(())
 }
 
