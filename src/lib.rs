@@ -1,8 +1,6 @@
 use std::fmt::Display;
-use std::fmt::format;
 use std::path::Path;
 use std::path::PathBuf;
-use std::process::{Command, Output};
 use std::time::{Duration, Instant};
 
 pub type Solver = fn(&str) -> Option<String>;
@@ -94,6 +92,7 @@ enum Input {
     #[default]
     Puzzle,
     Example,
+    Stdin,
     File(PathBuf),
 }
 
@@ -110,7 +109,7 @@ Usage: <DAY> [OPTIONS]
 Options:
   -s, --submit        Submit the answer of the highest solved part
   -e, --example       Use the example input instead of your puzzle input
-  -f, --file <PATH>   Use the input file at <PATH>
+  -f, --file <PATH>   Use the input file at <PATH> (- reads from stdin)
   -h, --help          Print help
 
 By default, the puzzle input is read from data/inputs/<DAY>.txt.";
@@ -153,7 +152,14 @@ fn parse(args: &[&str], opts: Options) -> Result<CliCommand, String> {
                 ..opts
             },
         ),
-        ["f" | "--file", path, rest @ ..] => parse(
+        ["-f" | "--file", "-", rest @ ..] => parse(
+            rest,
+            Options {
+                input: Input::Stdin,
+                ..opts
+            },
+        ),
+        ["-f" | "--file", path, rest @ ..] => parse(
             rest,
             Options {
                 input: Input::File(PathBuf::from(path)),
@@ -180,6 +186,8 @@ impl CliCommand {
                 let input = match opts.input {
                     Input::Puzzle => get_input(root, year, day, false)?,
                     Input::Example => get_input(root, year, day, true)?,
+                    Input::Stdin => std::io::read_to_string(std::io::stdin())
+                        .map_err(|e| format!("failed to read from stdin: {e}"))?,
                     Input::File(path) => std::fs::read_to_string(&path)
                         .map_err(|e| format!("failed to read from {}: {e}", path.display()))?,
                 };
