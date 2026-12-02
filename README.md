@@ -65,7 +65,7 @@ Usage: <DAY> [OPTIONS]
 Options:
   -s, --submit        Submit the answer of the highest solved part
   -e, --example       Use the example input instead of your puzzle input
-  -f, --file <PATH>   Use the input file at <PATH>
+  -f, --file <PATH>   Use the input file at <PATH> (- reads from stdin)
   -h, --help          Print help
 
 By default, the puzzle input is read from data/inputs/<DAY>.txt.
