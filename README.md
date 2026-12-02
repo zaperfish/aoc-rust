@@ -64,9 +64,16 @@ Usage: <DAY> [OPTIONS]
 
 Options:
   -s, --submit        Submit the answer of the highest solved part
+  -d, --download      Downloads the input to data/inputs/<DAY>.txt
   -e, --example       Use the example input instead of your puzzle input
   -f, --file <PATH>   Use the input file at <PATH> (- reads from stdin)
   -h, --help          Print help
 
 By default, the puzzle input is read from data/inputs/<DAY>.txt.
+
+Examples:
+    cargo run --bin day01 -- --download
+    cargo run --release --bin day01 -- --submit
+    cargo run --bin day01 -- -d -s
+    echo "someinput" | cargo run --bin day01 -- -f -
 ```
