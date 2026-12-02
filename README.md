@@ -4,7 +4,7 @@
 
 A small Advent of Code helper for Rust with no crate dependencies. It fetches your input, runs and times both parts, and submits answers. Network requests are handled by [aoc-cli](https://github.com/scarvalhojr/aoc-cli).
 
-It doesn’t scaffold anything for you: there are no generated files, templates or project layout to adopt. Scaffolding and downloading is easy to do with a small script, so the crate leaves it to you. You create your day files yourself, and the crate only adds the convenience around them.
+It doesn’t scaffold anything for you. Scaffolding and downloading is easy to do with a small script, so the crate leaves it to you. You create your day files yourself, and the crate only adds the convenience around them.
 
 You write part_one and part_two, and one macro does the rest.
 
