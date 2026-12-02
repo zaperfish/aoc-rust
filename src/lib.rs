@@ -1,4 +1,3 @@
-use std::env;
 use std::fmt::Display;
 use std::path::Path;
 use std::path::PathBuf;
@@ -19,16 +18,19 @@ macro_rules! solution {
         use $crate::debug;
 
         fn main() {
-            match $crate::run(
-                ::std::path::Path::new(env!("CARGO_MANIFEST_DIR")),
+            if let ::core::result::Result::Err(e) = $crate::run(
+                match ::core::option_env!("CARGO_MANIFEST_DIR") {
+                    ::core::option::Option::Some(dir) => ::std::path::Path::new(dir),
+                    ::core::option::Option::None => ::std::path::Path::new("."),
+                },
                 $year,
                 $day,
-                |input: &str| part_one(input).map(|a| a.to_string()),
-                |input: &str| part_two(input).map(|a| a.to_string()),
+                |input: &str| part_one(input).map(|a| ::std::string::ToString::to_string(&a)),
+                |input: &str| part_two(input).map(|a| ::std::string::ToString::to_string(&a)),
             ) {
-                Err(e) => eprintln!("error: {e}"),
-                Ok(()) => {}
-            };
+                ::std::eprintln!("error: {e}");
+                ::std::process::exit(1);
+            }
         }
     };
 }
@@ -82,16 +84,35 @@ struct Cli {
 }
 
 enum CliCommand {
-    Run { submit: bool, example: bool },
+    Help,
+    Run(Options),
+}
+
+#[derive(Debug, Default)]
+enum Input {
+    #[default]
+    Puzzle,
+    Example,
+    File(PathBuf),
+}
+
+#[derive(Debug, Default)]
+struct Options {
+    input: Input,
+    submit: bool,
 }
 
 const HELP: &str = "\
-Usage: cargo run [--release] --bin <DAY> -- [OPTIONS]
+Usage: <DAY> [OPTIONS]
+       cargo run [--release] --bin <DAY> -- [OPTIONS]
 
 Options:
-  --help (-h)     Print help.
-  --submit (-s)   Submit the answer of the highest solved part
-  --example (-e)  Use the example input instead of your puzzle input";
+  -s, --submit        Submit the answer of the highest solved part
+  -e, --example       Use the example input instead of your puzzle input
+  -f, --file <PATH>   Use the input file at <PATH>
+  -h, --help          Print help
+
+By default, the puzzle input is read from data/inputs/<DAY>.txt.";
 
 impl Cli {
     fn parse() -> Self {
@@ -105,33 +126,41 @@ impl Cli {
     }
 
     fn try_parse() -> Result<Self, String> {
-        let mut args = env::args().skip(1);
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        Ok(Cli {
+            command: parse(&args, Options::default())?,
+        })
+    }
+}
 
-        let command = match args.next().as_deref() {
-            Some(arg) => {
-                let mut submit = false;
-                let mut example = false;
-
-                if arg == "--help" || arg == "-h" {
-                    print!("{HELP}");
-                    return Err("".into());
-                }
-                if arg == "--submit" || arg == "-s" {
-                    submit = true;
-                }
-                if arg == "--example" || arg == "-e" {
-                    example = true;
-                }
-
-                CliCommand::Run { submit, example }
-            }
-            None => CliCommand::Run {
-                submit: false,
-                example: false,
+fn parse(args: &[&str], opts: Options) -> Result<CliCommand, String> {
+    match args {
+        [] => Ok(CliCommand::Run(opts)),
+        ["-h" | "--help", ..] => Ok(CliCommand::Help),
+        ["-s" | "--submit", rest @ ..] => parse(
+            rest,
+            Options {
+                submit: true,
+                ..opts
             },
-        };
-
-        Ok(Self { command })
+        ),
+        ["-e" | "--example", rest @ ..] => parse(
+            rest,
+            Options {
+                input: Input::Example,
+                ..opts
+            },
+        ),
+        ["f" | "--file", path, rest @ ..] => parse(
+            rest,
+            Options {
+                input: Input::File(PathBuf::from(path)),
+                ..opts
+            },
+        ),
+        ["-f" | "--file"] => Err("--file needs path".into()),
+        [other, ..] => Err(format!("unknown option {other}")),
     }
 }
 
@@ -146,15 +175,23 @@ impl CliCommand {
         } = *puzzle;
 
         match self {
-            CliCommand::Run { submit, example } => {
-                let input = get_input(root, year, day, example)?;
+            CliCommand::Run(opts) => {
+                let input = match opts.input {
+                    Input::Puzzle => get_input(root, year, day, false)?,
+                    Input::Example => get_input(root, year, day, true)?,
+                    Input::File(path) => std::fs::read_to_string(&path)
+                        .map_err(|e| format!("failed to read from {}: {e}", path.display()))?,
+                };
                 let answers = Answers::solve(&input, &(part_one, part_two));
                 answers.print(year, day);
 
-                if submit {
+                if opts.submit {
                     let (part, answer) = answers.highest().ok_or("nothing to submit")?;
                     crate::submit(year, day, part, &answer)?;
                 }
+            }
+            CliCommand::Help => {
+                println!("{HELP}");
             }
         }
         Ok(())
