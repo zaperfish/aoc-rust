@@ -128,7 +128,7 @@ impl Cli {
         match Self::try_parse() {
             Ok(cli) => cli,
             Err(e) => {
-                println!("{e}");
+                eprintln!("{e}");
                 std::process::exit(2);
             }
         }
@@ -200,7 +200,7 @@ impl CliCommand {
         match self {
             CliCommand::Run(opts) => {
                 if opts.download {
-                    let path = root.join("data/inputs").join(format!("{day:02}.txt"));
+                    let path = root.join("data/inputs").join(format!("day{day:02}.txt"));
                     download(year, day, &path)?;
                 }
 
@@ -386,7 +386,6 @@ fn download(year: u16, day: u8, dst: &Path) -> Result<(), String> {
             USER_AGENT,
             "--cookie",
             &format!("session={session}"),
-            "--data",
             "--output",
         ])
         .arg(dst)
@@ -427,7 +426,7 @@ struct Answers {
     part_two: Option<Answer>,
 }
 
-pub trait Solution {
+trait Solution {
     fn part_one(&self, input: &str) -> Option<String>;
     fn part_two(&self, input: &str) -> Option<String>;
 }
