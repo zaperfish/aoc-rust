@@ -22,26 +22,38 @@ Running a day looks like this:
 $ cargo run --release --bin day01 -- --submit
 
 2025 Day 1:
-  Part 1: 1                    333ns
+  Part 1: 5163
   Part 2: unsolved
 
-Submitting "1" for part 1:
+Submitting "5163" for part 1:
 
   *\(^o^)/*  That's the correct answer!
 
 ```
 
-## Setup & Requirements
+## Commands
 
-Add it to the project you solve puzzles in and make sure curl is available:
- 
-```sh
-cargo add aoc-rust
-curl --version
 ```
-> [!IMPORTANT]
-> Make sure your session cookie is stored in `~/.adventofcode.session` or set in the
-> `ADVENT_OF_CODE_SESSION` environment variable.
+Usage: <DAY> [OPTIONS]
+       cargo run [--release] --bin <DAY> -- [OPTIONS]
+
+Options:
+  -s, --submit        Submit the answer of the highest solved part
+  -p, --part <PART>   Only run part 1 or 2
+  -q, --quiet         Print the answer plainly
+  -d, --download      Downloads the input to data/inputs/<DAY>.txt
+  -f, --file <PATH>   Use the input file at <PATH> (- reads from stdin)
+  -b, --bench [SECS]  Bench your solution with a given budget
+  -h, --help          Print help
+
+By default, the puzzle input is read from data/inputs/<DAY>.txt.
+
+Examples:
+    cargo run --bin day01 -- --download
+    cargo run --release --bin day01 -- --submit
+    cargo run --bin day01 -- -d -s
+    echo \"someinput\" | cargo run --bin day01 -- -f -\
+```
 
 ## Usage
 
@@ -56,24 +68,14 @@ Everything you need is in two macros:
   Works like `eprintln!`, but is removed from release builds. Run without
   `--release` to see the output.
 
-## Commands
+## Setup & Requirements
 
+Add it to the project you solve puzzles in and make sure curl is available:
+ 
+```sh
+cargo add aoc-rust
+curl --version
 ```
-Usage: <DAY> [OPTIONS]
-       cargo run [--release] --bin <DAY> -- [OPTIONS]
-
-Options:
-  -s, --submit        Submit the answer of the highest solved part
-  -p, --part <PART>   Only run part 1 or 2
-  -d, --download      Downloads the input to data/inputs/<DAY>.txt
-  -f, --file <PATH>   Use the input file at <PATH> (- reads from stdin)
-  -h, --help          Print help
-
-By default, the puzzle input is read from data/inputs/<DAY>.txt.
-
-Examples:
-    cargo run --bin day01 -- --download
-    cargo run --release --bin day01 -- --submit
-    cargo run --bin day01 -- -d -s
-    echo "someinput" | cargo run --bin day01 -- -f -
-```
+> [!IMPORTANT]
+> Make sure your session cookie is stored in `~/.adventofcode.session` or set in the
+> `ADVENT_OF_CODE_SESSION` environment variable if you want to use networking features.

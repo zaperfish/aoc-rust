@@ -130,7 +130,7 @@ Options:
   -q, --quiet         Print the answer plainly
   -d, --download      Downloads the input to data/inputs/<DAY>.txt
   -f, --file <PATH>   Use the input file at <PATH> (- reads from stdin)
-  -b, --bench         Bench your solution over multiple samples
+  -b, --bench [SECS]  Bench your solution with a given budget
   -h, --help          Print help
 
 By default, the puzzle input is read from data/inputs/<DAY>.txt.
