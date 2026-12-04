@@ -117,6 +117,7 @@ struct Options {
     download: bool,
     part: Part,
     output: Output,
+    bench: Option<Duration>,
 }
 
 const HELP: &str = "\
@@ -129,6 +130,7 @@ Options:
   -q, --quiet         Print the answer plainly
   -d, --download      Downloads the input to data/inputs/<DAY>.txt
   -f, --file <PATH>   Use the input file at <PATH> (- reads from stdin)
+  -b, --bench         Bench your solution over multiple samples
   -h, --help          Print help
 
 By default, the puzzle input is read from data/inputs/<DAY>.txt.
@@ -216,6 +218,20 @@ fn parse(args: &[&str], opts: Options) -> Result<CliCommand, String> {
             },
         ),
         ["-f" | "--file"] => Err("--file needs path".into()),
+        ["-b" | "--bench", secs, rest @ ..] if parse_secs(secs).is_some() => parse(
+            rest,
+            Options {
+                bench: parse_secs(secs),
+                ..opts
+            },
+        ),
+        ["-b" | "--bench", rest @ ..] => parse(
+            rest,
+            Options {
+                bench: Some(Duration::from_secs(1)),
+                ..opts
+            },
+        ),
         [other, ..] => Err(format!("unknown option {other}")),
     }
 }
@@ -254,6 +270,15 @@ impl CliCommand {
                     let res = submit(year, day, part, &answer)?;
                     println!("\n  {res}\n");
                 }
+
+                if let Some(budget) = opts.bench {
+                    if opts.part != Part::Two {
+                        println!("=== Bench Part 1 ===\n{}", bench(part_one, &input, budget))
+                    }
+                    if opts.part != Part::One {
+                        println!("=== Bench Part 2 ===\n{}", bench(part_two, &input, budget))
+                    }
+                }
             }
             CliCommand::Help => {
                 println!("{HELP}");
@@ -263,31 +288,37 @@ impl CliCommand {
     }
 }
 
+fn parse_secs(s: &str) -> Option<Duration> {
+    s.parse::<f64>()
+        .ok()
+        .and_then(|f| Duration::try_from_secs_f64(f).ok())
+}
+
 fn print_answers(answers: &Answers, output: Output, part: Part) {
     match output {
         Output::Plain => {
             if part != Part::Two {
                 if let Some(a) = &answers.part_one {
-                    println!("{}", a.value)
+                    println!("{}", a)
                 }
             }
             if part != Part::One {
                 if let Some(a) = &answers.part_two {
-                    println!("{}", a.value)
+                    println!("{}", a)
                 }
             }
         }
         Output::Pretty => {
             if part != Part::Two {
                 if let Some(a) = &answers.part_one {
-                    println!("Part 1: {:<20} {:.2?}", a.value, a.time);
+                    println!("Part 1: {}", a);
                 } else {
                     println!("Part 1: unsolved");
                 }
             }
             if part != Part::One {
                 if let Some(a) = &answers.part_two {
-                    println!("Part 2: {:<20} {:.2?}", a.value, a.time);
+                    println!("Part 2: {}", a);
                 } else {
                     println!("Part 2: unsolved");
                 }
@@ -475,15 +506,9 @@ fn build_dirs(path: &Path) -> Result<(), String> {
 // ---------------------------------------------------------------------------
 
 #[derive(Debug)]
-struct Answer {
-    value: String,
-    time: Duration,
-}
-
-#[derive(Debug)]
 struct Answers {
-    part_one: Option<Answer>,
-    part_two: Option<Answer>,
+    part_one: Option<String>,
+    part_two: Option<String>,
 }
 
 trait Solution {
@@ -501,12 +526,12 @@ impl Answers {
 
         Self {
             part_one: if run_one {
-                timed(|| solution.part_one(input))
+                solution.part_one(input)
             } else {
                 None
             },
             part_two: if run_two {
-                timed(|| solution.part_two(input))
+                solution.part_two(input)
             } else {
                 None
             },
@@ -516,13 +541,12 @@ impl Answers {
     fn highest(&self) -> Option<(u8, String)> {
         match self {
             Self {
-                part_two: Some(Answer { value, .. }),
-                ..
-            } => Some((2, value.to_owned())),
+                part_two: Some(a), ..
+            } => Some((2, a.to_owned())),
             Self {
-                part_one: Some(Answer { value, .. }),
+                part_one: Some(a),
                 part_two: None,
-            } => Some((1, value.to_owned())),
+            } => Some((1, a.to_owned())),
             Self {
                 part_one: None,
                 part_two: None,
@@ -547,12 +571,57 @@ where
     }
 }
 
-fn timed<F>(f: F) -> Option<Answer>
-where
-    F: FnOnce() -> Option<String>,
-{
-    let start = Instant::now();
-    let value = f()?;
-    let time = start.elapsed();
-    Some(Answer { value, time })
+// ---------------------------------------------------------------------------
+// Benching
+// ---------------------------------------------------------------------------
+
+struct Stats {
+    runs: usize,
+    min: Duration,
+    max: Duration,
+    mean: Duration,
+    median: Duration,
+}
+
+impl Display for Stats {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(f, "{:<8}{:>10}", "runs:", self.runs)?;
+        writeln!(f, "{:<8}{:>10.2?}", "min:", self.min)?;
+        writeln!(f, "{:<8}{:>10.2?}", "max:", self.max)?;
+        writeln!(f, "{:<8}{:>10.2?}", "mean:", self.mean)?;
+        writeln!(f, "{:<8}{:>10.2?}", "median:", self.median)?;
+        Ok(())
+    }
+}
+
+fn bench(f: Solver, input: &str, budget: Duration) -> Stats {
+    use std::hint::black_box;
+
+    const MAX_RUNS: usize = 1000;
+    let mut total = Duration::ZERO;
+    let mut samples = Vec::new();
+
+    // Warm-up. Pay for cold caches etc.
+    black_box(f(black_box(input)));
+
+    loop {
+        let start = Instant::now();
+        black_box(f(black_box(input)));
+        let time = start.elapsed();
+
+        total += time;
+        samples.push(time);
+        if total + samples.last().unwrap().clone() >= budget || samples.len() >= MAX_RUNS {
+            break;
+        }
+    }
+    samples.sort();
+
+    Stats {
+        min: samples.first().unwrap().clone(),
+        max: samples.last().unwrap().clone(),
+        mean: total / samples.len() as u32,
+        median: samples[samples.len() / 2],
+        runs: samples.len(),
+    }
 }
