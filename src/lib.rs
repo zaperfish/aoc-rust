@@ -91,7 +91,6 @@ enum CliCommand {
 enum Input {
     #[default]
     Puzzle,
-    Example,
     Stdin,
     File(PathBuf),
 }
@@ -101,6 +100,7 @@ struct Options {
     input: Input,
     submit: bool,
     download: bool,
+    part: Option<u8>,
 }
 
 const HELP: &str = "\
@@ -109,8 +109,8 @@ Usage: <DAY> [OPTIONS]
 
 Options:
   -s, --submit        Submit the answer of the highest solved part
+  -p, --part <PART>   Only run part 1 or 2
   -d, --download      Downloads the input to data/inputs/<DAY>.txt
-  -e, --example       Use the example input instead of your puzzle input
   -f, --file <PATH>   Use the input file at <PATH> (- reads from stdin)
   -h, --help          Print help
 
@@ -154,17 +154,19 @@ fn parse(args: &[&str], opts: Options) -> Result<CliCommand, String> {
                 ..opts
             },
         ),
+        ["-p" | "--part", p @ ("1" | "2"), rest @ ..] => parse(
+            rest,
+            Options {
+                part: Some(p.parse().unwrap()),
+                ..opts
+            },
+        ),
+        ["-p" | "--part", other, ..] => return Err(format!("invalid part {other}")),
+        ["-p" | "--part"] => return Err("--part needs 1 or 2".into()),
         ["-d" | "--download", rest @ ..] => parse(
             rest,
             Options {
                 download: true,
-                ..opts
-            },
-        ),
-        ["-e" | "--example", rest @ ..] => parse(
-            rest,
-            Options {
-                input: Input::Example,
                 ..opts
             },
         ),
@@ -205,14 +207,13 @@ impl CliCommand {
                 }
 
                 let input = match opts.input {
-                    Input::Puzzle => get_input(root, year, day, false)?,
-                    Input::Example => get_input(root, year, day, true)?,
+                    Input::Puzzle => get_input(root, year, day)?,
                     Input::Stdin => std::io::read_to_string(std::io::stdin())
                         .map_err(|e| format!("failed to read from stdin: {e}"))?,
                     Input::File(path) => std::fs::read_to_string(&path)
                         .map_err(|e| format!("failed to read from {}: {e}", path.display()))?,
                 };
-                let answers = Answers::solve(&input, &(part_one, part_two));
+                let answers = Answers::solve(&input, &(part_one, part_two), opts.part);
                 answers.print(year, day);
 
                 if opts.submit {
@@ -228,12 +229,8 @@ impl CliCommand {
     }
 }
 
-fn get_input(root: &Path, _year: u16, day: u8, example: bool) -> Result<String, String> {
-    let path = if example {
-        root.join(format!("data/examples/day{day:02}.txt"))
-    } else {
-        root.join(format!("data/inputs/day{day:02}.txt"))
-    };
+fn get_input(root: &Path, _year: u16, day: u8) -> Result<String, String> {
+    let path = root.join(format!("data/inputs/day{day:02}.txt"));
     std::fs::read_to_string(&path)
         .map_err(|e| format!("failed to read from {}: {e}", path.display()))
 }
@@ -432,13 +429,24 @@ trait Solution {
 }
 
 impl Answers {
-    fn solve<S>(input: &str, solution: &S) -> Self
+    fn solve<S>(input: &str, solution: &S, part: Option<u8>) -> Self
     where
         S: Solution,
     {
+        let run_one = part != Some(2);
+        let run_two = part != Some(1);
+
         Self {
-            part_one: timed(|| solution.part_one(input)),
-            part_two: timed(|| solution.part_two(input)),
+            part_one: if run_one {
+                timed(|| solution.part_one(input))
+            } else {
+                None
+            },
+            part_two: if run_two {
+                timed(|| solution.part_two(input))
+            } else {
+                None
+            },
         }
     }
 

@@ -64,8 +64,8 @@ Usage: <DAY> [OPTIONS]
 
 Options:
   -s, --submit        Submit the answer of the highest solved part
+  -p, --part <PART>   Only run part 1 or 2
   -d, --download      Downloads the input to data/inputs/<DAY>.txt
-  -e, --example       Use the example input instead of your puzzle input
   -f, --file <PATH>   Use the input file at <PATH> (- reads from stdin)
   -h, --help          Print help
 
