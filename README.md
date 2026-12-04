@@ -4,6 +4,8 @@
 
 A tiny, zero-crate-dependency Advent of Code helper for Rust: fetches your input, runs and times both parts, and submits answers. Uses the system curl for network requests.
 
+It's designed to be minimally invasive while still balancing being ergonomic for repetitive tasks.
+
 You write part_one and part_two, and one macro does the rest.
 
 ```rust
@@ -31,6 +33,19 @@ Submitting "5163" for part 1:
 
 ```
 
+## Usage
+
+Everything you need is in two macros:
+
+- `solution!(year, day)`\
+  Turns a file into a runnable day. It generates `main`, which reads the input,
+  runs `part_one` and `part_two`, prints the answers, and handles any flags
+  given to the program.
+
+- `debug!(...)`\
+  Works like `eprintln!`, but is removed from release builds. Run without
+  `--release` to see the output.
+
 ## Commands
 
 ```
@@ -54,19 +69,6 @@ Examples:
     cargo run --bin day01 -- -d -s
     echo \"someinput\" | cargo run --bin day01 -- -f -\
 ```
-
-## Usage
-
-Everything you need is in two macros:
-
-- `solution!(year, day)`\
-  Turns a file into a runnable day. It generates `main`, which reads the input,
-  runs and times `part_one` and `part_two`, prints the answers, and handles the
-  `run` and `download` commands.
-
-- `debug!(...)`\
-  Works like `eprintln!`, but is removed from release builds. Run without
-  `--release` to see the output.
 
 ## Setup & Requirements
 
