@@ -272,6 +272,7 @@ impl CliCommand {
                 }
 
                 if let Some(budget) = opts.bench {
+                    println!();
                     if opts.part != Part::Two {
                         println!("=== Bench Part 1 ===\n{}", bench(part_one, &input, budget))
                     }
