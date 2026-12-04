@@ -95,12 +95,28 @@ enum Input {
     File(PathBuf),
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Output {
+    #[default]
+    Pretty,
+    Plain,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Part {
+    #[default]
+    Both,
+    One,
+    Two,
+}
+
 #[derive(Debug, Default)]
 struct Options {
     input: Input,
     submit: bool,
     download: bool,
-    part: Option<u8>,
+    part: Part,
+    output: Output,
 }
 
 const HELP: &str = "\
@@ -110,6 +126,7 @@ Usage: <DAY> [OPTIONS]
 Options:
   -s, --submit        Submit the answer of the highest solved part
   -p, --part <PART>   Only run part 1 or 2
+  -q, --quiet         Print the answer plainly
   -d, --download      Downloads the input to data/inputs/<DAY>.txt
   -f, --file <PATH>   Use the input file at <PATH> (- reads from stdin)
   -h, --help          Print help
@@ -154,15 +171,29 @@ fn parse(args: &[&str], opts: Options) -> Result<CliCommand, String> {
                 ..opts
             },
         ),
-        ["-p" | "--part", p @ ("1" | "2"), rest @ ..] => parse(
+        ["-p" | "--part", "1", rest @ ..] => parse(
             rest,
             Options {
-                part: Some(p.parse().unwrap()),
+                part: Part::One,
+                ..opts
+            },
+        ),
+        ["-p" | "--part", "2", rest @ ..] => parse(
+            rest,
+            Options {
+                part: Part::Two,
                 ..opts
             },
         ),
         ["-p" | "--part", other, ..] => return Err(format!("invalid part {other}")),
         ["-p" | "--part"] => return Err("--part needs 1 or 2".into()),
+        ["-q" | "--quiet", rest @ ..] => parse(
+            rest,
+            Options {
+                output: Output::Plain,
+                ..opts
+            },
+        ),
         ["-d" | "--download", rest @ ..] => parse(
             rest,
             Options {
@@ -213,12 +244,15 @@ impl CliCommand {
                     Input::File(path) => std::fs::read_to_string(&path)
                         .map_err(|e| format!("failed to read from {}: {e}", path.display()))?,
                 };
+
                 let answers = Answers::solve(&input, &(part_one, part_two), opts.part);
-                answers.print(year, day);
+                print_answers(&answers, opts.output, opts.part);
 
                 if opts.submit {
                     let (part, answer) = answers.highest().ok_or("nothing to submit")?;
-                    crate::submit(year, day, part, &answer)?;
+                    println!("\nSubmitting \"{answer}\" for part {part}:");
+                    let res = submit(year, day, part, &answer)?;
+                    println!("\n  {res}\n");
                 }
             }
             CliCommand::Help => {
@@ -226,6 +260,39 @@ impl CliCommand {
             }
         }
         Ok(())
+    }
+}
+
+fn print_answers(answers: &Answers, output: Output, part: Part) {
+    match output {
+        Output::Plain => {
+            if part != Part::Two {
+                if let Some(a) = &answers.part_one {
+                    println!("{}", a.value)
+                }
+            }
+            if part != Part::One {
+                if let Some(a) = &answers.part_two {
+                    println!("{}", a.value)
+                }
+            }
+        }
+        Output::Pretty => {
+            if part != Part::Two {
+                if let Some(a) = &answers.part_one {
+                    println!("Part 1: {:<20} {:.2?}", a.value, a.time);
+                } else {
+                    println!("Part 1: unsolved");
+                }
+            }
+            if part != Part::One {
+                if let Some(a) = &answers.part_two {
+                    println!("Part 2: {:<20} {:.2?}", a.value, a.time);
+                } else {
+                    println!("Part 2: unsolved");
+                }
+            }
+        }
     }
 }
 
@@ -238,6 +305,8 @@ fn get_input(root: &Path, _year: u16, day: u8) -> Result<String, String> {
 // ---------------------------------------------------------------------------
 // Networking
 // ---------------------------------------------------------------------------
+
+const USER_AGENT: &str = "github.com/zaperfish/aoc-rust";
 
 fn session() -> Result<String, String> {
     if let Ok(s) = std::env::var("ADVENT_OF_CODE_SESSION") {
@@ -253,8 +322,6 @@ fn session() -> Result<String, String> {
 // ---------------------------------------------------------------------------
 // Submitting
 // ---------------------------------------------------------------------------
-
-const USER_AGENT: &str = "github.com/zaperfish/aoc-rust";
 
 #[derive(Debug)]
 enum SubmissionResult {
@@ -294,7 +361,6 @@ impl From<&String> for SubmissionResult {
 
 impl Display for SubmissionResult {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "\n  ")?;
         match self {
             SubmissionResult::Correct => {
                 write!(f, "\x1b[92m*\\(^o^)/*\x1b[m That's the correct answer!")?;
@@ -318,13 +384,11 @@ impl Display for SubmissionResult {
                 write!(f, "Could not deduce submission response from html",)?;
             }
         }
-        writeln!(f, "")?;
         Ok(())
     }
 }
 
-fn submit(year: u16, day: u8, part: u8, answer: &str) -> Result<(), String> {
-    println!("\nSubmitting \"{answer}\" for part {part}:");
+fn submit(year: u16, day: u8, part: u8, answer: &str) -> Result<SubmissionResult, String> {
     let session = session()?;
     let url = format!("https://adventofcode.com/{year}/day/{day}/answer");
 
@@ -353,12 +417,9 @@ fn submit(year: u16, day: u8, part: u8, answer: &str) -> Result<(), String> {
         ));
     }
 
-    println!(
-        "{}",
-        SubmissionResult::from(&String::from_utf8_lossy(&output.stdout).to_string())
-    );
-
-    Ok(())
+    Ok(SubmissionResult::from(
+        &String::from_utf8_lossy(&output.stdout).to_string(),
+    ))
 }
 
 // ---------------------------------------------------------------------------
@@ -413,11 +474,13 @@ fn build_dirs(path: &Path) -> Result<(), String> {
 // Puzzle Solving
 // ---------------------------------------------------------------------------
 
+#[derive(Debug)]
 struct Answer {
     value: String,
     time: Duration,
 }
 
+#[derive(Debug)]
 struct Answers {
     part_one: Option<Answer>,
     part_two: Option<Answer>,
@@ -429,12 +492,12 @@ trait Solution {
 }
 
 impl Answers {
-    fn solve<S>(input: &str, solution: &S, part: Option<u8>) -> Self
+    fn solve<S>(input: &str, solution: &S, part: Part) -> Self
     where
         S: Solution,
     {
-        let run_one = part != Some(2);
-        let run_two = part != Some(1);
+        let run_one = part != Part::Two;
+        let run_two = part != Part::One;
 
         Self {
             part_one: if run_one {
@@ -465,26 +528,6 @@ impl Answers {
                 part_two: None,
             } => None,
         }
-    }
-
-    fn print(&self, year: u16, day: u8) {
-        println!("{year} Day {day}:");
-        match self.part_one {
-            Some(ref a) => {
-                println!("  Part 1: {:<20} {:.2?}", a.value, a.time);
-            }
-            None => {
-                println!("  Part 1: unsolved");
-            }
-        };
-        match self.part_two {
-            Some(ref a) => {
-                println!("  Part 2: {:<20} {:.2?}", a.value, a.time);
-            }
-            None => {
-                println!("  Part 2: unsolved");
-            }
-        };
     }
 }
 
