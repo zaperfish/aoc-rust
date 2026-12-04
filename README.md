@@ -22,10 +22,8 @@ Running a day looks like this:
 
 ```
 $ cargo run --release --bin day01 -- --submit
-
-2025 Day 1:
-  Part 1: 5163
-  Part 2: unsolved
+Part 1: 5163
+Part 2: unsolved
 
 Submitting "5163" for part 1:
 
