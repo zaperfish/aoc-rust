@@ -2,8 +2,9 @@
 [![crates.io](https://img.shields.io/crates/v/aoc-rust.svg)](https://crates.io/crates/aoc-rust)
 [![license](https://img.shields.io/crates/l/aoc-rust.svg)](LICENSE)
 
-A tiny, zero-crate-dependency Advent of Code helper for Rust: fetches your input, runs and times both parts, and submits answers. Uses the system curl for network requests.
+A tiny, zero-crate-dependency Advent of Code helper for Rust.
 
+Fetches your input, runs and times both parts, and submits answers. Uses the system curl for network requests.
 It's designed to be minimally invasive while still balancing being ergonomic for repetitive tasks.
 
 You write part_one and part_two, and one macro does the rest.
